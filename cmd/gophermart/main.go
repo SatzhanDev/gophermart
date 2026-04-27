@@ -7,7 +7,10 @@ import (
 	"time"
 
 	"github.com/SatzhanDev/gophermart/internal/config"
+	"github.com/SatzhanDev/gophermart/internal/handler"
 	"github.com/SatzhanDev/gophermart/internal/repository/postgres"
+	"github.com/SatzhanDev/gophermart/internal/service"
+	"github.com/go-chi/chi/v5"
 )
 
 const (
@@ -40,17 +43,19 @@ func main() {
 	if err := postgres.RunMigrations(db, migrationsPath); err != nil {
 		log.Fatalf("run migrations: %v", err)
 	}
-
-	mux := http.NewServeMux()
-
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+	userRepo := postgres.NewUserRepository(db)
+	authService := service.NewAuthService(userRepo)
+	authHandler := handler.NewAuthHandler(authService)
+	r := chi.NewRouter()
+	r.Post("/api/user/register", authHandler.Register)
+	r.Post("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 
 	log.Printf("gophermart server running on %s", cfg.RunAddress)
 
-	if err := http.ListenAndServe(cfg.RunAddress, mux); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := http.ListenAndServe(cfg.RunAddress, r); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("server error: %v", err)
 	}
-	log.Printf("gophermart server running on %q", cfg.RunAddress)
+
 }

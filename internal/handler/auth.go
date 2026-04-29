@@ -10,7 +10,8 @@ import (
 )
 
 type AuthService interface {
-	Register(ctx context.Context, login string, password string) (int64, error)
+	Register(ctx context.Context, login string, password string) (string, error)
+	Login(ctx context.Context, login string, password string) (string, error)
 }
 
 type AuthHandler struct {
@@ -26,6 +27,17 @@ type authRequest struct {
 	Password string `json:"password"`
 }
 
+func writeAuthToken(w http.ResponseWriter, token string) {
+	w.Header().Set("Authorization", "Bearer "+token)
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     "Authorization",
+		Value:    "Bearer " + token,
+		Path:     "/",
+		HttpOnly: true,
+	})
+}
+
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -39,7 +51,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err := h.auth.Register(r.Context(), req.Login, req.Password)
+	token, err := h.auth.Register(r.Context(), req.Login, req.Password)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrInvalidCredentials):
@@ -52,6 +64,33 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	writeAuthToken(w, token)
+	w.WriteHeader(http.StatusOK)
+}
 
+func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	var req authRequest
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	if req.Login == "" || req.Password == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	token, err := h.auth.Login(r.Context(), req.Login, req.Password)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrInvalidCredentials):
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		default:
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+	}
+
+	writeAuthToken(w, token)
 	w.WriteHeader(http.StatusOK)
 }

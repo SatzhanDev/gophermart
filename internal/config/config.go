@@ -9,6 +9,7 @@ type Config struct {
 	RunAddress           string
 	DatabaseURI          string
 	AccuralSystemAddress string
+	JWTSecret            string
 }
 
 func Parse() Config {
@@ -17,6 +18,7 @@ func Parse() Config {
 	flag.StringVar(&cfg.RunAddress, "a", "localhost:8080", "server run address")
 	flag.StringVar(&cfg.DatabaseURI, "d", "", "database URI")
 	flag.StringVar(&cfg.AccuralSystemAddress, "r", "", "accural system address")
+	flag.StringVar(&cfg.JWTSecret, "j", "dev-secret", "JWT secret")
 
 	flag.Parse()
 
@@ -28,6 +30,9 @@ func Parse() Config {
 	}
 	if v := os.Getenv("ACCURAL_SYSTEM_ADDRESS"); v != "" {
 		cfg.AccuralSystemAddress = v
+	}
+	if v := os.Getenv("JWT_SECRET"); v != "" {
+		cfg.JWTSecret = v
 	}
 
 	return cfg

@@ -44,11 +44,15 @@ func main() {
 		log.Fatalf("run migrations: %v", err)
 	}
 	userRepo := postgres.NewUserRepository(db)
-	authService := service.NewAuthService(userRepo)
+	authService := service.NewAuthService(userRepo, cfg.JWTSecret)
 	authHandler := handler.NewAuthHandler(authService)
+
 	r := chi.NewRouter()
+
 	r.Post("/api/user/register", authHandler.Register)
-	r.Post("/health", func(w http.ResponseWriter, r *http.Request) {
+	r.Post("/api/user/login", authHandler.Login)
+
+	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 

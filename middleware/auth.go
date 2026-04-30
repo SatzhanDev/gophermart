@@ -20,13 +20,11 @@ func Auth(secret string) func(http.Handler) http.Handler {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-
 			userID, err := auth.ParseToken(tokenString, secret)
 			if err != nil {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-
 			ctx := context.WithValue(r.Context(), userIDKey, userID)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
@@ -41,13 +39,11 @@ func UserIDFromContext(ctx context.Context) (int64, bool) {
 func extractToken(r *http.Request) string {
 	header := r.Header.Get("Authorization")
 	if strings.HasPrefix(header, "Bearer") {
-		return strings.TrimPrefix(header, "Bearer")
+		return strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 	}
-
 	cookie, err := r.Cookie("Authorization")
 	if err == nil && strings.HasPrefix(cookie.Value, "Bearer") {
-		return strings.TrimPrefix(cookie.Value, "Bearer")
+		return strings.TrimSpace(strings.TrimPrefix(cookie.Value, "Bearer "))
 	}
-
 	return ""
 }

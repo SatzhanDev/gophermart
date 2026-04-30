@@ -10,6 +10,7 @@ import (
 	"github.com/SatzhanDev/gophermart/internal/handler"
 	"github.com/SatzhanDev/gophermart/internal/repository/postgres"
 	"github.com/SatzhanDev/gophermart/internal/service"
+	"github.com/SatzhanDev/gophermart/middleware"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -47,6 +48,10 @@ func main() {
 	authService := service.NewAuthService(userRepo, cfg.JWTSecret)
 	authHandler := handler.NewAuthHandler(authService)
 
+	orderRepo := postgres.NewOrderRepository(db)
+	orderService := service.NewOrderService(orderRepo)
+	ordersHandler := handler.NewOrdersHandler(orderService)
+
 	r := chi.NewRouter()
 
 	r.Post("/api/user/register", authHandler.Register)
@@ -54,6 +59,12 @@ func main() {
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
+	})
+
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.Auth(cfg.JWTSecret))
+
+		r.Post("/api/user/orders", ordersHandler.Upload)
 	})
 
 	log.Printf("gophermart server running on %s", cfg.RunAddress)

@@ -33,7 +33,7 @@ func ParseToken(tokenString string, secret string) (int64, error) {
 	claims := &Claims{}
 
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(innerToken *jwt.Token) (any, error) {
-		if innerToken.Method != jwt.SigningMethodHS256 {
+		if innerToken.Method.Alg() != jwt.SigningMethodHS256.Alg() {
 			return nil, ErrInvalidToken
 		}
 		return []byte(secret), nil

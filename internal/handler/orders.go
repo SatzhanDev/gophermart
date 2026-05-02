@@ -2,10 +2,14 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 
+	"github.com/SatzhanDev/gophermart/internal/handler/dto"
+	"github.com/SatzhanDev/gophermart/internal/models"
 	"github.com/SatzhanDev/gophermart/internal/repository/postgres"
 	"github.com/SatzhanDev/gophermart/internal/service"
 	"github.com/SatzhanDev/gophermart/middleware"
@@ -13,6 +17,7 @@ import (
 
 type OrderService interface {
 	Upload(ctx context.Context, number string, userID int64) error
+	List(ctx context.Context, userID int64) ([]models.Order, error)
 }
 
 type OrdersHandler struct {
@@ -48,4 +53,33 @@ func (h *OrdersHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
+}
+
+func (h *OrdersHandler) List(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	orders, err := h.svc.List(r.Context(), userID)
+	if err != nil {
+		log.Printf("list orders error: %v, userID=%d", err, userID)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	if len(orders) == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	resp := make([]dto.OrderResponse, 0, len(orders))
+
+	for _, order := range orders {
+		resp = append(resp, dto.ToOrderResponse(order))
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(orders)
 }

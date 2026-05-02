@@ -65,6 +65,7 @@ func main() {
 		r.Use(middleware.Auth(cfg.JWTSecret))
 
 		r.Post("/api/user/orders", ordersHandler.Upload)
+		r.Get("/api/user/orders", ordersHandler.List)
 	})
 
 	log.Printf("gophermart server running on %s", cfg.RunAddress)

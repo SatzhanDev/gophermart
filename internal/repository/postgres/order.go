@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+
+	"github.com/SatzhanDev/gophermart/internal/models"
 )
 
 var ErrOrderAlreadyExists = errors.New("order already exists")
@@ -45,4 +47,40 @@ func (r *OrderRepository) Create(ctx context.Context, number string, userID int6
 		userID,
 	)
 	return err
+}
+
+func (r *OrderRepository) GetByUser(ctx context.Context, userID int64) ([]models.Order, error) {
+	rows, err := r.db.QueryContext(
+		ctx,
+		`SELECT number, status, accrual, uploaded_at
+		FROM orders
+		WHERE user_id = $1
+		ORDER BY uploaded_at DESC`,
+		userID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var orders []models.Order
+
+	for rows.Next() {
+		var o models.Order
+		var accrual sql.NullFloat64
+
+		if err := rows.Scan(&o.Number, &o.Status, &accrual, &o.UploadedAt); err != nil {
+			return nil, err
+		}
+		if accrual.Valid {
+			o.Accrual = &accrual.Float64
+		}
+		orders = append(orders, o)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return orders, nil
 }

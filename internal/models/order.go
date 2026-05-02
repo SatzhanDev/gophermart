@@ -7,6 +7,6 @@ type Order struct {
 	Number     string
 	UserID     int64
 	Status     string
-	Accural    float64
+	Accrual    *float64
 	UploadedAt time.Time
 }

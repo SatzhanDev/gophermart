@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
 	"time"
 
+	"github.com/SatzhanDev/gophermart/internal/accrual"
 	"github.com/SatzhanDev/gophermart/internal/config"
 	"github.com/SatzhanDev/gophermart/internal/handler"
 	"github.com/SatzhanDev/gophermart/internal/repository/postgres"
@@ -51,6 +53,15 @@ func main() {
 	orderRepo := postgres.NewOrderRepository(db)
 	orderService := service.NewOrderService(orderRepo)
 	ordersHandler := handler.NewOrdersHandler(orderService)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	if cfg.AccuralSystemAddress != "" {
+		accrualClient := accrual.NewClient(cfg.AccuralSystemAddress)
+		accrualProcessor := service.NewAccrualProcessor(orderRepo, accrualClient)
+		accrualProcessor.Start(ctx, time.Second)
+	}
 
 	r := chi.NewRouter()
 

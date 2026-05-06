@@ -76,10 +76,16 @@ func (h *OrdersHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	resp := make([]dto.OrderResponse, 0, len(orders))
 
-	for _, order := range orders {
-		resp = append(resp, dto.ToOrderResponse(order))
+	for _, o := range orders {
+		resp = append(resp, dto.OrderResponse{
+			Number:     o.Number,
+			Status:     o.Status,
+			Accrual:    o.Accrual,
+			UploadedAt: o.UploadedAt,
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(orders)
+	json.NewEncoder(w).Encode(resp)
+
 }

@@ -84,3 +84,59 @@ func (r *OrderRepository) GetByUser(ctx context.Context, userID int64) ([]models
 
 	return orders, nil
 }
+
+func (r *OrderRepository) GetPending(ctx context.Context, limit int) ([]models.Order, error) {
+	rows, err := r.db.QueryContext(
+		ctx,
+		`SELECT number, user_id, status, accrual, uploaded_at
+		FROM orders
+		WHERE status IN('NEW', 'PROCESSING')
+		ORDER BY uploaded_at ASC
+		LIMIT $1`, limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var orders []models.Order
+
+	for rows.Next() {
+		var o models.Order
+		var accrual sql.NullFloat64
+
+		if err := rows.Scan(
+			&o.Number,
+			&o.UserID,
+			&o.Status,
+			&accrual,
+			&o.UploadedAt,
+		); err != nil {
+			return nil, err
+		}
+
+		if accrual.Valid {
+			o.Accrual = &accrual.Float64
+		}
+
+		orders = append(orders, o)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return orders, nil
+
+}
+
+func (r *OrderRepository) UpdateAccrualStatus(ctx context.Context, number string, status string, accrual *float64) error {
+	_, err := r.db.ExecContext(
+		ctx,
+		`UPDATE orders
+		SET status = $2,
+			accrual = $3,
+			updated_at = NOW()
+		WHERE number = $1
+		`, number, status, accrual,
+	)
+	return err
+}

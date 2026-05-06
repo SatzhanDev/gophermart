@@ -28,7 +28,7 @@ func Parse() Config {
 	if v := os.Getenv("DATABASE_URI"); v != "" {
 		cfg.DatabaseURI = v
 	}
-	if v := os.Getenv("ACCURAL_SYSTEM_ADDRESS"); v != "" {
+	if v := os.Getenv("ACCRUAL_SYSTEM_ADDRESS"); v != "" {
 		cfg.AccuralSystemAddress = v
 	}
 	if v := os.Getenv("JWT_SECRET"); v != "" {

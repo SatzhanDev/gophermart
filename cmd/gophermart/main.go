@@ -54,6 +54,14 @@ func main() {
 	orderService := service.NewOrderService(orderRepo)
 	ordersHandler := handler.NewOrdersHandler(orderService)
 
+	withdrawalRepo := postgres.NewWithdrawalRepository(db)
+
+	balanceService := service.NewBalanceService(orderRepo, withdrawalRepo)
+	withdrawalService := service.NewWithdrawalService(withdrawalRepo, balanceService)
+
+	balanceHandler := handler.NewBalanceHandler(balanceService)
+	withdrawalHandler := handler.NewWithdrawalHandler(withdrawalService)
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -77,6 +85,11 @@ func main() {
 
 		r.Post("/api/user/orders", ordersHandler.Upload)
 		r.Get("/api/user/orders", ordersHandler.List)
+
+		r.Get("/api/user/balance", balanceHandler.Get)
+
+		r.Get("/api/user/withdrawals", withdrawalHandler.List)
+		r.Post("/api/user/balance/withdraw", withdrawalHandler.Withdraw)
 	})
 
 	log.Printf("gophermart server running on %s", cfg.RunAddress)

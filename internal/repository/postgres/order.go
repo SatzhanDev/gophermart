@@ -8,9 +8,6 @@ import (
 	"github.com/SatzhanDev/gophermart/internal/models"
 )
 
-var ErrOrderAlreadyExists = errors.New("order already exists")
-var ErrOrderOwnedByAnotherUser = errors.New("order owned by another user")
-
 type OrderRepository struct {
 	db *sql.DB
 }
@@ -139,4 +136,26 @@ func (r *OrderRepository) UpdateAccrualStatus(ctx context.Context, number string
 		`, number, status, accrual,
 	)
 	return err
+}
+
+func (r *OrderRepository) GetUserAccrualTotal(ctx context.Context, userID int64) (float64, error) {
+	var total sql.NullFloat64
+
+	err := r.db.QueryRowContext(
+		ctx,
+		`SELECT COALESCE(SUM(accrual), 0)
+		FROM orders
+		WHERE user_id = $1
+		AND status = 'PROCESSED'
+		`, userID).Scan(&total)
+
+	if err != nil {
+		return 0, err
+	}
+
+	if !total.Valid {
+		return 0, nil
+	}
+
+	return total.Float64, nil
 }

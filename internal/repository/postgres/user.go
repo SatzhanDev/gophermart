@@ -9,9 +9,6 @@ import (
 	"github.com/lib/pq"
 )
 
-var ErrLoginAlreadyExists = errors.New("login already exists")
-var ErrUserNotFound = errors.New("user not found")
-
 type UserRepository struct {
 	db *sql.DB
 }

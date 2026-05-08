@@ -2,13 +2,10 @@ package service
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/SatzhanDev/gophermart/internal/models"
 )
-
-var ErrInvalidOrderNumber error = errors.New("invalid order number")
 
 type OrderRepository interface {
 	Create(ctx context.Context, number string, userID int64) error

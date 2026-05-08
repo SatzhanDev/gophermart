@@ -12,8 +12,6 @@ import (
 	"github.com/SatzhanDev/gophermart/internal/repository/postgres"
 )
 
-var ErrInvalidCredentials = errors.New("invalid credentials")
-
 type UserCreator interface {
 	Create(ctx context.Context, login string, passwordHash string) (int64, error)
 	FindByLogin(ctx context.Context, login string) (models.User, error)

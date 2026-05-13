@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 
 	"github.com/SatzhanDev/gophermart/internal/handler/dto"
@@ -12,6 +11,7 @@ import (
 	"github.com/SatzhanDev/gophermart/internal/repository/postgres"
 	"github.com/SatzhanDev/gophermart/internal/service"
 	"github.com/SatzhanDev/gophermart/middleware"
+	"go.uber.org/zap"
 )
 
 type WithdrawalService interface {
@@ -20,11 +20,12 @@ type WithdrawalService interface {
 }
 
 type WithdrawalHandler struct {
-	svc WithdrawalService
+	svc    WithdrawalService
+	logger *zap.Logger
 }
 
-func NewWithdrawalHandler(svc WithdrawalService) *WithdrawalHandler {
-	return &WithdrawalHandler{svc: svc}
+func NewWithdrawalHandler(svc WithdrawalService, logger *zap.Logger) *WithdrawalHandler {
+	return &WithdrawalHandler{svc: svc, logger: logger}
 }
 
 func (h *WithdrawalHandler) Withdraw(w http.ResponseWriter, r *http.Request) {
@@ -49,11 +50,23 @@ func (h *WithdrawalHandler) Withdraw(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, postgres.ErrInsufficientFunds):
 			w.WriteHeader(http.StatusPaymentRequired)
 		default:
+			h.logger.Error(
+				"withdraw failed",
+				zap.Int64("user_id", userID),
+				zap.String("order", req.Order),
+				zap.Float64("amount", req.Sum),
+				zap.Error(err),
+			)
 			w.WriteHeader(http.StatusInternalServerError)
 		}
 		return
 	}
-
+	h.logger.Info(
+		"withdrawal created",
+		zap.Int64("user_id", userID),
+		zap.String("order", req.Order),
+		zap.Float64("amount", req.Sum),
+	)
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -66,6 +79,11 @@ func (h *WithdrawalHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	withdrawals, err := h.svc.List(r.Context(), userID)
 	if err != nil {
+		h.logger.Error(
+			"list withdrawals failed",
+			zap.Int64("user_id", userID),
+			zap.Error(err),
+		)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -87,6 +105,10 @@ func (h *WithdrawalHandler) List(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	if err := json.NewEncoder(w).Encode(resp); err != nil {
-		log.Printf("encode response error: %v", err)
+		h.logger.Error(
+			"encode withdrawals response failed",
+			zap.Int64("user_id", userID),
+			zap.Error(err),
+		)
 	}
 }

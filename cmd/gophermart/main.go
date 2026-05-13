@@ -3,17 +3,21 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/SatzhanDev/gophermart/internal/accrual"
 	"github.com/SatzhanDev/gophermart/internal/config"
 	"github.com/SatzhanDev/gophermart/internal/handler"
+	"github.com/SatzhanDev/gophermart/internal/logger"
 	"github.com/SatzhanDev/gophermart/internal/repository/postgres"
 	"github.com/SatzhanDev/gophermart/internal/service"
 	"github.com/SatzhanDev/gophermart/middleware"
 	"github.com/go-chi/chi/v5"
+	"go.uber.org/zap"
 )
 
 const (
@@ -24,10 +28,16 @@ const (
 )
 
 func main() {
+	zaplogger, err := logger.New()
+	if err != nil {
+		panic(err)
+	}
+	defer zaplogger.Sync()
+
 	cfg := config.Parse()
 
 	if cfg.DatabaseURI == "" {
-		log.Fatal("DATABASE_URI or -d is required")
+		zaplogger.Fatal("DATABASE_URI or -d is required")
 	}
 
 	db, err := postgres.NewDB(postgres.Config{
@@ -38,13 +48,13 @@ func main() {
 	})
 
 	if err != nil {
-		log.Fatalf("connect to database: %v", err)
+		zaplogger.Fatal("connect to database error", zap.Error(err))
 	}
 
 	defer db.Close()
 
 	if err := postgres.RunMigrations(db, migrationsPath); err != nil {
-		log.Fatalf("run migrations: %v", err)
+		zaplogger.Fatal("run migration error", zap.Error(err))
 	}
 	userRepo := postgres.NewUserRepository(db)
 	authService := service.NewAuthService(userRepo, cfg.JWTSecret)
@@ -60,18 +70,20 @@ func main() {
 	withdrawalService := service.NewWithdrawalService(withdrawalRepo, balanceService)
 
 	balanceHandler := handler.NewBalanceHandler(balanceService)
-	withdrawalHandler := handler.NewWithdrawalHandler(withdrawalService)
+	withdrawalHandler := handler.NewWithdrawalHandler(withdrawalService, zaplogger)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	if cfg.AccuralSystemAddress != "" {
 		accrualClient := accrual.NewClient(cfg.AccuralSystemAddress)
-		accrualProcessor := service.NewAccrualProcessor(orderRepo, accrualClient)
+		accrualProcessor := service.NewAccrualProcessor(orderRepo, accrualClient, zaplogger)
 		accrualProcessor.Start(ctx, time.Second)
 	}
 
 	r := chi.NewRouter()
+	r.Use(middleware.Recovery(zaplogger))
+	r.Use(middleware.Logger(zaplogger))
 
 	r.Post("/api/user/register", authHandler.Register)
 	r.Post("/api/user/login", authHandler.Login)
@@ -92,10 +104,46 @@ func main() {
 		r.Post("/api/user/balance/withdraw", withdrawalHandler.Withdraw)
 	})
 
-	log.Printf("gophermart server running on %s", cfg.RunAddress)
-
-	if err := http.ListenAndServe(cfg.RunAddress, r); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatalf("server error: %v", err)
+	srv := &http.Server{
+		Addr:    cfg.RunAddress,
+		Handler: r,
 	}
 
+	go func() {
+		zaplogger.Info(
+			"gophermart serv running",
+			zap.String("address", cfg.RunAddress),
+		)
+
+		if err := srv.ListenAndServe(); err != nil &&
+			!errors.Is(err, http.ErrServerClosed) {
+			zaplogger.Fatal("Server error", zap.Error(err))
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+
+	signal.Notify(
+		quit,
+		syscall.SIGINT,
+		syscall.SIGTERM,
+	)
+
+	<-quit
+
+	zaplogger.Info("shutdown signal received")
+
+	cancel()
+
+	shutdownCtx, shutdownCancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+	defer shutdownCancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		zaplogger.Error("server shutdown error", zap.Error(err))
+	}
+
+	zaplogger.Info("server stoped")
 }

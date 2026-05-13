@@ -17,6 +17,7 @@ import (
 	"github.com/SatzhanDev/gophermart/internal/service"
 	"github.com/SatzhanDev/gophermart/middleware"
 	"github.com/go-chi/chi/v5"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
 )
 
@@ -84,6 +85,9 @@ func main() {
 	r := chi.NewRouter()
 	r.Use(middleware.Recovery(zaplogger))
 	r.Use(middleware.Logger(zaplogger))
+
+	r.Use(middleware.GzipRequest)
+	r.Use(chimiddleware.Compress(5))
 
 	r.Post("/api/user/register", authHandler.Register)
 	r.Post("/api/user/login", authHandler.Login)

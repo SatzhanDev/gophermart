@@ -3,11 +3,11 @@ package service
 import (
 	"context"
 	"errors"
-	"log"
 	"time"
 
 	"github.com/SatzhanDev/gophermart/internal/accrual"
 	"github.com/SatzhanDev/gophermart/internal/models"
+	"go.uber.org/zap"
 )
 
 const (
@@ -26,12 +26,14 @@ type AccrualClient interface {
 type AccrualProcessor struct {
 	orders  PendingOrderRepository
 	accrual AccrualClient
+	logger  *zap.Logger
 }
 
-func NewAccrualProcessor(orders PendingOrderRepository, accrual AccrualClient) *AccrualProcessor {
+func NewAccrualProcessor(orders PendingOrderRepository, accrual AccrualClient, logger *zap.Logger) *AccrualProcessor {
 	return &AccrualProcessor{
 		orders:  orders,
 		accrual: accrual,
+		logger:  logger,
 	}
 }
 
@@ -55,7 +57,10 @@ func (p *AccrualProcessor) process(ctx context.Context) {
 
 	orders, err := p.orders.GetPending(ctx, defaultPendingLimit)
 	if err != nil {
-		log.Printf("get pending orders error: %v", err)
+		p.logger.Error(
+			"get pending orders failed",
+			zap.Error(err),
+		)
 		return
 	}
 
@@ -68,10 +73,18 @@ func (p *AccrualProcessor) process(ctx context.Context) {
 			case errors.Is(err, accrual.ErrOrderNotRegistered):
 				continue
 			case errors.Is(err, accrual.ErrTooManyRequests):
+				p.logger.Warn(
+					"accrual rate limited",
+					zap.Duration("retry_after", retryAfter),
+				)
 				time.Sleep(retryAfter)
 				return
 			default:
-				log.Printf("get accrual order error: %v", err)
+				p.logger.Error(
+					"get accrual order failed",
+					zap.String("order", order.Number),
+					zap.Error(err),
+				)
 				continue
 			}
 		}
@@ -79,7 +92,12 @@ func (p *AccrualProcessor) process(ctx context.Context) {
 		status := mapAccrualStatus(info.Status)
 
 		if err := p.orders.UpdateAccrualStatus(ctx, order.Number, status, info.Accrual); err != nil {
-			log.Printf("update order accrual status error: %v", err)
+			p.logger.Error(
+				"update accrual status failed",
+				zap.String("order", order.Number),
+				zap.String("status", status),
+				zap.Error(err),
+			)
 			continue
 		}
 

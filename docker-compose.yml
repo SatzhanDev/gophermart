@@ -1,0 +1,47 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16
+
+    container_name: gophermart-postgres
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gophermart
+
+    ports:
+      - "5433:5432"
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  accrual:
+    build:
+      context: .
+      dockerfile: Dockerfile.accrual
+    ports:
+      - "8081:8081"
+  gophermart:
+    build: .
+
+    container_name: gophermart
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      RUN_ADDRESS: ":8080"
+
+      DATABASE_URI: "postgres://postgres:postgres@postgres:5432/gophermart?sslmode=disable"
+
+      JWT_SECRET: "dev-secret"
+
+      ACCRUAL_SYSTEM_ADDRESS: "http://accrual:8081"
+
+    ports:
+      - "8080:8080"

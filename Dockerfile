@@ -1,0 +1,24 @@
+#build:
+FROM golang:1.24 AS builder
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+
+RUN go mod download
+
+COPY . .
+
+RUN CGO_ENABLED=0 GOOS=linux go build -o gophermart ./cmd/gophermart
+
+#runtime:
+FROM alpine:latest
+
+WORKDIR /app
+
+COPY --from=builder /app/gophermart .
+COPY --from=builder /app/migrations ./migrations
+
+EXPOSE 8080
+
+CMD [ "./gophermart" ]

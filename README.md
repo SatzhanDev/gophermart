@@ -1,25 +1,261 @@
-# go-musthave-diploma-tpl
+# Gophermart
 
-Шаблон репозитория для индивидуального дипломного проекта курса «Go-разработчик»
+Gophermart is a loyalty system backend service written in Go.
 
-# Начало работы
+The service allows users to register, upload order numbers, receive loyalty accruals from an external accrual system, manage their balance, and withdraw loyalty points.
 
-1. Склонируйте репозиторий в любую подходящую директорию на вашем компьютере.
-2. В корне репозитория выполните команду `go mod init <name>` (где `<name>` — адрес вашего репозитория на GitHub без
-   префикса `https://`) для создания модуля
+---
 
-# Обновление шаблона
+# Features
 
-Чтобы иметь возможность получать обновления автотестов и других частей шаблона, выполните команду:
+- JWT authentication and authorization
+
+- PostgreSQL storage
+
+- database migrations
+
+- order upload and processing
+
+- Luhn algorithm validation
+
+- external accrual system integration
+
+- background accrual processor
+
+- balance calculation
+
+- withdrawals support
+
+- graceful shutdown
+
+- gzip request/response support
+
+- structured logging with zap
+
+- unit and handler tests
+
+---
+
+# Architecture
+
+The project follows layered architecture:
+
+```text
+
+handler → service → repository → PostgreSQL
 
 ```
-git remote add -m master template https://github.com/yandex-praktikum/go-musthave-diploma-tpl.git
+
+Project structure:
+
+```text
+
+cmd/
+
+internal/
+
+├── accrual/
+
+├── auth/
+
+├── config/
+
+├── handler/
+
+├── logger/
+
+├── middleware/
+
+├── models/
+
+├── repository/postgres/
+
+├── service/
+
+migrations/
+
 ```
 
-Для обновления кода автотестов выполните команду:
+---
+
+# Tech Stack
+
+- Go
+
+- PostgreSQL
+
+- chi router
+
+- JWT
+
+- zap logger
+
+- golang-migrate
+
+- Docker
+
+- testify
+
+---
+
+# Environment Variables
+
+| Variable | Description | Example |
+
+|---|---|---|
+
+| `RUN_ADDRESS` | HTTP server address | `localhost:8080` |
+
+| `DATABASE_URI` | PostgreSQL DSN | `postgres://postgres:postgres@localhost:5433/gophermart?sslmode=disable` |
+
+| `ACCRUAL_SYSTEM_ADDRESS` | External accrual service address | `http://localhost:8081` |
+
+| `JWT_SECRET` | JWT signing secret | `dev-secret` |
+
+---
+
+# Run Locally
+
+## 1. Start PostgreSQL
+
+Example DSN:
+
+```text
+
+postgres://postgres:postgres@localhost:5433/gophermart?sslmode=disable
 
 ```
-git fetch template && git checkout template/master .github
+
+## 2. Export environment variables
+
+```bash
+
+export RUN_ADDRESS='localhost:8080'
+
+export DATABASE_URI='postgres://postgres:postgres@localhost:5433/gophermart?sslmode=disable'
+
+export ACCRUAL_SYSTEM_ADDRESS='http://localhost:8081'
+
+export JWT_SECRET='dev-secret'
+
 ```
 
-Затем добавьте полученные изменения в свой репозиторий.
+## 3. Run accrual system
+
+```bash
+
+chmod +x cmd/accrual/accrual_darwin_arm64
+
+./cmd/accrual/accrual_darwin_arm64 -a localhost:8081
+
+```
+
+## 4. Run application
+
+```bash
+
+go run ./cmd/gophermart
+
+```
+
+---
+
+# API Documentation
+
+All protected endpoints require:
+
+```http
+
+Authorization: Bearer <token>
+
+```
+
+## Register User
+
+```http
+
+POST /api/user/register
+
+Content-Type: application/json
+
+```
+
+Request:
+
+```json
+
+{
+
+  "login": "user1",
+
+  "password": "123"
+
+}
+
+```
+
+Responses:
+
+| Code | Description |
+
+|---|---|
+
+| `200` | user registered |
+
+| `400` | invalid request |
+
+| `409` | login already exists |
+
+| `500` | internal server error |
+
+---
+
+# Tests
+
+Run all tests:
+
+```bash
+
+go test ./...
+
+```
+
+Run tests with coverage:
+
+```bash
+
+go test ./... -cover
+
+```
+
+---
+
+# Static Analysis
+
+```bash
+
+go vet ./...
+
+```
+
+---
+
+# Build
+
+```bash
+
+go build ./...
+
+```
+
+---
+
+# Specification
+
+Original project specification:
+
+```text
+
+specification.md
+
+```

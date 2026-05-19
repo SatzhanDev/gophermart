@@ -1,9 +1,11 @@
-FROM alpine:latest
+FROM debian:bookworm-slim
 
 WORKDIR /app
 
-COPY cmd/accrual/accrual_linux_amd64 .
+COPY cmd/accrual/accrual_linux_amd64 ./accrual
+
+RUN chmod +x ./accrual
 
 EXPOSE 8081
 
-CMD ["./accrual_linux_amd64", "-a", ":8081"]
+CMD ["./accrual", "-a", ":8081"]

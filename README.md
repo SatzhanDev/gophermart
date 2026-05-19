@@ -210,6 +210,20 @@ Responses:
 
 ---
 
+# Swagger UI
+
+Run Swagger UI locally:
+
+```bash
+
+docker run -p 8082:8080 \
+
+  -e SWAGGER_JSON=/openapi.yaml \
+
+  -v $(pwd)/docs/openapi.yaml:/openapi.yaml \
+
+  swaggerapi/swagger-ui
+  
 # Tests
 
 Run all tests:

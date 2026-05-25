@@ -76,16 +76,17 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	if cfg.AccuralSystemAddress != "" {
-		accrualClient := accrual.NewClient(cfg.AccuralSystemAddress)
+	if cfg.AccrualSystemAddress != "" {
+		accrualClient := accrual.NewClient(cfg.AccrualSystemAddress)
 		accrualProcessor := service.NewAccrualProcessor(orderRepo, accrualClient, zaplogger)
 		accrualProcessor.Start(ctx, time.Second)
 	}
 
 	r := chi.NewRouter()
+
 	r.Use(middleware.Recovery(zaplogger))
 	r.Use(middleware.Logger(zaplogger))
-
+	r.Use(middleware.NewCORS(cfg))
 	r.Use(middleware.GzipRequest)
 	r.Use(chimiddleware.Compress(5))
 

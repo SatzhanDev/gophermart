@@ -109,6 +109,8 @@ export DATABASE_URI='postgres://postgres:postgres@localhost:5433/gophermart?sslm
 
 export ACCRUAL_SYSTEM_ADDRESS='http://localhost:8081'
 
+export CORS_ALLOWED_ORIGINS='http://localhost:8082'
+
 export JWT_SECRET='dev-secret'
 ```
 

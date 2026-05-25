@@ -18,7 +18,6 @@ import (
 	"github.com/SatzhanDev/gophermart/middleware"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
-	"github.com/go-chi/cors"
 	"go.uber.org/zap"
 )
 
@@ -77,25 +76,17 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	if cfg.AccuralSystemAddress != "" {
-		accrualClient := accrual.NewClient(cfg.AccuralSystemAddress)
+	if cfg.AccrualSystemAddress != "" {
+		accrualClient := accrual.NewClient(cfg.AccrualSystemAddress)
 		accrualProcessor := service.NewAccrualProcessor(orderRepo, accrualClient, zaplogger)
 		accrualProcessor.Start(ctx, time.Second)
 	}
 
 	r := chi.NewRouter()
-	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:8082"},
-		AllowedMethods:   []string{"GET", "POST", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Content-Encoding"},
-		ExposedHeaders:   []string{"Authorization"},
-		AllowCredentials: true,
-		MaxAge:           300,
-	}))
 
 	r.Use(middleware.Recovery(zaplogger))
 	r.Use(middleware.Logger(zaplogger))
-
+	r.Use(middleware.NewCORS(cfg))
 	r.Use(middleware.GzipRequest)
 	r.Use(chimiddleware.Compress(5))
 
